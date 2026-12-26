@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07192c"><title>行き先ルーレット</title>
+<style>
+*{box-sizing:border-box}html{min-height:100%;background:#07192c}body{margin:0;color:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans JP","Yu Gothic",Meiryo,sans-serif;min-height:100svh;background:radial-gradient(ellipse at 50% 30%,#23435e 0%,#102b42 39%,#07192c 76%);display:grid;place-items:center}
+main{width:min(100%,680px);padding:24px 20px max(28px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:20px}
+h1{font-size:clamp(1.35rem,4.5vw,2rem);font-weight:800;margin:0;letter-spacing:.07em;text-shadow:0 3px 16px #0008}
+.stage{width:min(100%, 530px);position:relative;padding:12px;margin:16px auto 0;aspect-ratio:1}
+.rim{width:100%;height:100%;border-radius:50%;position:relative;display:grid;place-items:center;background:linear-gradient(145deg,#fbf9ef 4%,#a9bec7 22%,#e8eced 49%,#647d8c 75%,#e4e5df 92%);padding:8px;box-shadow:0 0 0 1px #fff9,0 16px 45px #0009,inset 0 0 0 2px #243a4d}
+.rotor{width:100%;height:100%;border-radius:50%;overflow:hidden;position:relative;background:#153651;will-change:transform;transform:rotate(0deg);box-shadow:inset 0 0 18px #0008}
+canvas{display:block;width:100%;height:100%}
+.hub{position:absolute;left:50%;top:50%;width:10%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 33% 25%,#fff,#e8eef3 39%,#9faebb 80%,#f5f5f5);border:3px solid #d6d9d9;box-shadow:0 3px 10px #0009;pointer-events:none}
+.pointer{position:absolute;z-index:3;left:50%;top:-4px;transform:translateX(-50%);width:38px;height:48px;filter:drop-shadow(0 4px 5px #000b);pointer-events:none}
+.pointer:before,.pointer:after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 100%);background:#967226}
+.pointer:after{inset:3px 4px 7px;background:linear-gradient(110deg,#fdf6bb,#ffd052 50%,#f4a52c)}
+.controls{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,330px)}
+button{width:100%;border:none;border-radius:999px;color:#122335;background:linear-gradient(180deg,#ffdf87,#ffc14c);padding:16px 24px;font-family:inherit;font-weight:850;font-size:1.15rem;letter-spacing:.08em;box-shadow:0 5px 0 #aa7928,0 10px 28px #0005;cursor:pointer;touch-action:manipulation;transition:filter .2s,transform .15s}
+button:hover{filter:brightness(1.07)}button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #aa7928}button:focus-visible{outline:3px solid #fff;outline-offset:5px}button:disabled{opacity:.7;cursor:wait}
+.status{min-height:61px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#c8d9e6;font-size:1rem}
+.status strong{font-size:1.65rem;color:#fff;line-height:1.25;font-weight:850;letter-spacing:.05em;text-shadow:0 2px 10px #0007}
+.result{animation:appear .4s ease both}@keyframes appear{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+@media(max-width:480px){main{gap:16px;padding:20px 12px 25px}.stage{padding:9px;margin-top:10px}.rim{padding:5px}.pointer{width:30px;height:39px;top:0}.controls{width:min(100%,300px)}}
+@media(prefers-reduced-motion:reduce){.result{animation:none}}
+</style>
+</head>
+<body><main>
+<h1>行き先ルーレット</h1>
+<div class="stage"><div class="pointer" aria-hidden="true"></div><div class="rim"><div class="rotor" id="rotor"><canvas id="wheel" width="1000" height="1000" role="img" aria-label="ハワイ、北朝鮮、南極、月のルーレット"></canvas></div><div class="hub" aria-hidden="true"></div></div></div>
+<div class="controls"><button id="spin" disabled>回す</button><div class="status" id="status" aria-live="polite">行き先を決めよう！</div></div>
+</main>
+<script>
+const canvas=document.getElementById('wheel'), ctx=canvas.getContext('2d'), rotor=document.getElementById('rotor'), button=document.getElementById('spin'), status=document.getElementById('status');
+const C=500,R=500, tau=2*Math.PI, start=-Math.PI/2;
+const items=[{name:'ハワイ',weight:4,color:'#18aed4',tile:[0,0]},{name:'北朝鮮',weight:32,color:'#16436e',tile:[1,0]},{name:'南極',weight:32,color:'#40a0d9',tile:[0,1]},{name:'月',weight:32,color:'#0d1638',tile:[1,1]}];
+let cum=0;for(const item of items){item.from=cum;cum+=item.weight;item.to=cum;item.a=start+tau*item.from/100;item.b=start+tau*item.to/100;item.mid=(item.a+item.b)/2;}
+const art=new Image();
+function sector(item){ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,R,item.a,item.b);ctx.closePath();}
+function bounds(item){const angles=[item.a,item.b];for(let i=-1;i<=4;i++){const v=Math.PI/2*i;if(v>item.a&&v<item.b)angles.push(v)}const xs=[C,...angles.map(a=>C+R*Math.cos(a))],ys=[C,...angles.map(a=>C+R*Math.sin(a))];return [Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)]}
+function draw(){
+ctx.clearRect(0,0,1000,1000);
+for(const item of items){
+ctx.save();sector(item);ctx.clip();ctx.fillStyle=item.color;ctx.fillRect(0,0,1000,1000);
+if(art.complete&&art.naturalWidth){
+const [x,y,w,h]=bounds(item);const sw=art.naturalWidth/2,sh=art.naturalHeight/2;const scale=Math.max(w/sw,h/sh),cw=w/scale,ch=h/scale;
+ctx.drawImage(art,item.tile[0]*sw+(sw-cw)*(item.name==="北朝鮮"?.85:item.name==="ハワイ"?.75:.5),item.tile[1]*sh+(sh-ch)/2,cw,ch,x,y,w,h);
+}
+const shade=ctx.createRadialGradient(C,C,50,C,C,R);shade.addColorStop(0,'rgba(3,17,30,.28)');shade.addColorStop(.6,'rgba(3,17,30,.03)');shade.addColorStop(1,'rgba(3,17,30,.13)');ctx.fillStyle=shade;ctx.fillRect(0,0,1000,1000);
+ctx.restore();
+}
+ctx.lineWidth=5;ctx.strokeStyle='#f2f6fa';for(const item of items){ctx.beginPath();ctx.moveTo(C,C);ctx.lineTo(C+R*Math.cos(item.a),C+R*Math.sin(item.a));ctx.stroke();}
+for(const item of items){
+ctx.save();const narrow=item.weight<8;const rad=narrow?377:258;const x=C+rad*Math.cos(item.mid),y=C+rad*Math.sin(item.mid);ctx.translate(x,y);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.font='900 '+(narrow?42:68)+'px system-ui, sans-serif';ctx.lineWidth=narrow?5:9;ctx.strokeStyle='rgba(3,13,27,.85)';ctx.fillStyle='#fff';ctx.shadowColor='#000b';ctx.shadowBlur=10;
+if(narrow){ctx.rotate(item.mid+Math.PI/2);[...item.name].forEach((char,i)=>{const yy=(i-1)*48;ctx.strokeText(char,0,yy);ctx.fillText(char,0,yy)})}else{ctx.strokeText(item.name,0,0);ctx.fillText(item.name,0,0)}
+ctx.restore();
+}
+}
+art.onload=()=>{draw();button.disabled=false};art.onerror=()=>{draw();button.disabled=false};art.src='destinations.png';draw();
+let rotation=0,spinning=false;
+const mod=(v,n)=>(v%n+n)%n;
+function pick(){const u=new Uint32Array(1);crypto.getRandomValues(u);return (u[0]/4294967296)*100;}
+button.addEventListener('click',()=>{
+if(spinning)return;spinning=true;button.disabled=true;button.textContent='回転中…';status.textContent='';status.classList.remove('result');
+const p=pick(),item=items.find(i=>p<i.to);const landing=mod(-p*3.6,360);const delta=mod(landing-mod(rotation,360),360);
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const duration=reduced?850:4800;rotation+=((reduced?1:6)*360)+delta;
+rotor.style.transition='transform '+duration+'ms cubic-bezier(.12,.72,.10,1)';rotor.style.transform='rotate('+rotation+'deg)';
+let done=false;function finish(){if(done)return;done=true;rotor.removeEventListener('transitionend',finish);rotor.style.transition='none';rotation=mod(rotation,360);rotor.style.transform='rotate('+rotation+'deg)';status.replaceChildren(document.createTextNode('行き先は…'));const strong=document.createElement('strong');strong.textContent=item.name;status.append(strong);status.classList.add('result');button.textContent='もう一度回す';button.disabled=false;spinning=false;}
+rotor.addEventListener('transitionend',finish,{once:true});setTimeout(finish,duration+150);
+});
+</script>
+</body>
+</html>
